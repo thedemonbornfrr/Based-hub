@@ -1,0 +1,709 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+
+local connections = {}
+local remoteData = {}
+local functionData = {}
+local isRecording = true
+local maxLogs = 100
+local selectedRemote = nil
+local selectedArgs = {}
+local minimizeButton = nil
+local mainFrame = nil
+
+local basedHubGui = Instance.new("ScreenGui")
+basedHubGui.Name = "BasedHubGUI"
+basedHubGui.ResetOnSpawn = false
+basedHubGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+if syn and syn.protect_gui then
+    syn.protect_gui(basedHubGui)
+elseif gethui then
+    basedHubGui.Parent = gethui()
+else
+    basedHubGui.Parent = CoreGui
+end
+
+local function createMinimizeButton()
+    minimizeButton = Instance.new("TextButton")
+    minimizeButton.Name = "BasedHubMinimize"
+    minimizeButton.Size = UDim2.new(0, 40, 0, 20)
+    minimizeButton.Position = UDim2.new(1, -50, 0, 10)
+    minimizeButton.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+    minimizeButton.Text = "BH"
+    minimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    minimizeButton.TextSize = 12
+    minimizeButton.Font = Enum.Font.GothamBold
+    minimizeButton.BorderSizePixel = 0
+    minimizeButton.Visible = false
+    minimizeButton.Parent = basedHubGui
+    
+    local minCorner = Instance.new("UICorner")
+    minCorner.CornerRadius = UDim.new(0, 4)
+    minCorner.Parent = minimizeButton
+    
+    local minStroke = Instance.new("UIStroke")
+    minStroke.Color = Color3.fromRGB(100, 100, 105)
+    minStroke.Thickness = 1
+    minStroke.Parent = minimizeButton
+    
+    minimizeButton.MouseEnter:Connect(function()
+        minimizeButton.BackgroundColor3 = Color3.fromRGB(70, 70, 75)
+    end)
+    
+    minimizeButton.MouseLeave:Connect(function()
+        minimizeButton.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+    end)
+    
+    minimizeButton.MouseButton1Click:Connect(function()
+        mainFrame.Visible = true
+        minimizeButton.Visible = false
+    end)
+end
+
+local function createMainUI()
+    mainFrame = Instance.new("Frame")
+    mainFrame.Name = "MainFrame"
+    mainFrame.Size = UDim2.new(0, 500, 0, 350)
+    mainFrame.Position = UDim2.new(0.5, -250, 0.5, -175)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Active = true
+    mainFrame.Draggable = true
+    mainFrame.Parent = basedHubGui
+    
+    local mainCorner = Instance.new("UICorner")
+    mainCorner.CornerRadius = UDim.new(0, 6)
+    mainCorner.Parent = mainFrame
+    
+    local titleBar = Instance.new("Frame")
+    titleBar.Name = "TitleBar"
+    titleBar.Size = UDim2.new(1, 0, 0, 25)
+    titleBar.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+    titleBar.BorderSizePixel = 0
+    titleBar.Parent = mainFrame
+    
+    local titleCorner = Instance.new("UICorner")
+    titleCorner.CornerRadius = UDim.new(0, 6)
+    titleCorner.Parent = titleBar
+    
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Name = "TitleLabel"
+    titleLabel.Size = UDim2.new(1, -100, 1, 0)
+    titleLabel.Position = UDim2.new(0, 10, 0, 0)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Text = "Based Hub For Mobile"
+    titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    titleLabel.TextSize = 14
+    titleLabel.Font = Enum.Font.GothamSemibold
+    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    titleLabel.Parent = titleBar
+    
+    local minimizeBtn = Instance.new("TextButton")
+    minimizeBtn.Name = "MinimizeButton"
+    minimizeBtn.Size = UDim2.new(0, 20, 0, 20)
+    minimizeBtn.Position = UDim2.new(1, -70, 0.5, -10)
+    minimizeBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 105)
+    minimizeBtn.Text = "—"
+    minimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    minimizeBtn.TextSize = 12
+    minimizeBtn.Font = Enum.Font.GothamBold
+    minimizeBtn.BorderSizePixel = 0
+    minimizeBtn.Parent = titleBar
+    
+    local minimizeBtnCorner = Instance.new("UICorner")
+    minimizeBtnCorner.CornerRadius = UDim.new(0, 3)
+    minimizeBtnCorner.Parent = minimizeBtn
+    
+    minimizeBtn.MouseButton1Click:Connect(function()
+        mainFrame.Visible = false
+        minimizeButton.Visible = true
+    end)
+    
+    local maximizeButton = Instance.new("TextButton")
+    maximizeButton.Name = "MaximizeButton"
+    maximizeButton.Size = UDim2.new(0, 20, 0, 20)
+    maximizeButton.Position = UDim2.new(1, -45, 0.5, -10)
+    maximizeButton.BackgroundColor3 = Color3.fromRGB(100, 100, 105)
+    maximizeButton.Text = "□"
+    maximizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    maximizeButton.TextSize = 12
+    maximizeButton.Font = Enum.Font.GothamBold
+    maximizeButton.BorderSizePixel = 0
+    maximizeButton.Parent = titleBar
+    
+    local maximizeCorner = Instance.new("UICorner")
+    maximizeCorner.CornerRadius = UDim.new(0, 3)
+    maximizeCorner.Parent = maximizeButton
+    
+    local closeButton = Instance.new("TextButton")
+    closeButton.Name = "CloseButton"
+    closeButton.Size = UDim2.new(0, 20, 0, 20)
+    closeButton.Position = UDim2.new(1, -20, 0.5, -10)
+    closeButton.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+    closeButton.Text = "×"
+    closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeButton.TextSize = 12
+    closeButton.Font = Enum.Font.GothamBold
+    closeButton.BorderSizePixel = 0
+    closeButton.Parent = titleBar
+    
+    local closeCorner = Instance.new("UICorner")
+    closeCorner.CornerRadius = UDim.new(0, 3)
+    closeCorner.Parent = closeButton
+    
+    closeButton.MouseButton1Click:Connect(function()
+        basedHubGui:Destroy()
+    end)
+    
+    local remoteList = Instance.new("Frame")
+    remoteList.Name = "RemoteList"
+    remoteList.Size = UDim2.new(0, 165, 1, -30)
+    remoteList.Position = UDim2.new(0, 5, 0, 30)
+    remoteList.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+    remoteList.BorderSizePixel = 0
+    remoteList.Parent = mainFrame
+    
+    local remoteCorner = Instance.new("UICorner")
+    remoteCorner.CornerRadius = UDim.new(0, 4)
+    remoteCorner.Parent = remoteList
+    
+    local remoteScrollFrame = Instance.new("ScrollingFrame")
+    remoteScrollFrame.Name = "RemoteScrollFrame"
+    remoteScrollFrame.Size = UDim2.new(1, -10, 1, -10)
+    remoteScrollFrame.Position = UDim2.new(0, 5, 0, 5)
+    remoteScrollFrame.BackgroundTransparency = 1
+    remoteScrollFrame.BorderSizePixel = 0
+    remoteScrollFrame.ScrollBarThickness = 4
+    remoteScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(100, 200, 255)
+    remoteScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    remoteScrollFrame.Parent = remoteList
+    
+    local remoteLayout = Instance.new("UIListLayout")
+    remoteLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    remoteLayout.Padding = UDim.new(0, 1)
+    remoteLayout.Parent = remoteScrollFrame
+    
+    local codeFrame = Instance.new("Frame")
+    codeFrame.Name = "CodeFrame"
+    codeFrame.Size = UDim2.new(0, 320, 0, 185)
+    codeFrame.Position = UDim2.new(0, 175, 0, 30)
+    codeFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
+    codeFrame.BorderSizePixel = 0
+    codeFrame.Parent = mainFrame
+    
+    local codeCorner = Instance.new("UICorner")
+    codeCorner.CornerRadius = UDim.new(0, 4)
+    codeCorner.Parent = codeFrame
+    
+    local lineNumbers = Instance.new("Frame")
+    lineNumbers.Name = "LineNumbers"
+    lineNumbers.Size = UDim2.new(0, 20, 1, 0)
+    lineNumbers.Position = UDim2.new(0, 0, 0, 0)
+    lineNumbers.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+    lineNumbers.BorderSizePixel = 0
+    lineNumbers.Parent = codeFrame
+    
+    local lineCorner = Instance.new("UICorner")
+    lineCorner.CornerRadius = UDim.new(0, 4)
+    lineCorner.Parent = lineNumbers
+    
+    local lineLabel = Instance.new("TextLabel")
+    lineLabel.Name = "LineLabel"
+    lineLabel.Size = UDim2.new(1, 0, 1, 0)
+    lineLabel.Position = UDim2.new(0, 0, 0, 0)
+    lineLabel.BackgroundTransparency = 1
+    lineLabel.Text = "1\n2\n3\n4\n5\n6\n7\n8"
+    lineLabel.TextColor3 = Color3.fromRGB(150, 150, 155)
+    lineLabel.TextSize = 10
+    lineLabel.Font = Enum.Font.Code
+    lineLabel.TextXAlignment = Enum.TextXAlignment.Center
+    lineLabel.TextYAlignment = Enum.TextYAlignment.Top
+    lineLabel.Parent = lineNumbers
+    
+    local codeScrollFrame = Instance.new("ScrollingFrame")
+    codeScrollFrame.Name = "CodeScrollFrame"
+    codeScrollFrame.Size = UDim2.new(1, -25, 1, -10)
+    codeScrollFrame.Position = UDim2.new(0, 25, 0, 5)
+    codeScrollFrame.BackgroundTransparency = 1
+    codeScrollFrame.BorderSizePixel = 0
+    codeScrollFrame.ScrollBarThickness = 4
+    codeScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(100, 200, 255)
+    codeScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    codeScrollFrame.Parent = codeFrame
+    
+    local codeLabel = Instance.new("TextLabel")
+    codeLabel.Name = "CodeLabel"
+    codeLabel.Size = UDim2.new(1, -10, 0, 0)
+    codeLabel.Position = UDim2.new(0, 5, 0, 0)
+    codeLabel.BackgroundTransparency = 1
+    codeLabel.Text = "local args = {\n    [1] = {\n        ['data'] = nil, --[buffer],\n        ['references'] = {}\n    }\n}\n\ngame:GetService(\"ReplicatedStorage\").NetserEvent:FireServer(unpack(args))"
+    codeLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+    codeLabel.TextSize = 11
+    codeLabel.Font = Enum.Font.Code
+    codeLabel.TextXAlignment = Enum.TextXAlignment.Left
+    codeLabel.TextYAlignment = Enum.TextYAlignment.Top
+    codeLabel.TextWrapped = true
+    codeLabel.Parent = codeScrollFrame
+    
+    local function updateCodeDisplay(remote, args)
+        if not remote then
+            codeLabel.Text = "local args = {\n    [1] = {\n        ['data'] = nil, --[buffer],\n        ['references'] = {}\n    }\n}\n\ngame:GetService(\"ReplicatedStorage\").NetserEvent:FireServer(unpack(args))"
+            lineLabel.Text = "1\n2\n3\n4\n5\n6\n7\n8"
+            return
+        end
+        
+        local argsString = "local args = {\n"
+        for i, arg in ipairs(args or {}) do
+            local argValue = "nil"
+            local argType = typeof(arg)
+            
+            if argType == "string" then
+                argValue = string.format('"%s"', tostring(arg))
+            elseif argType == "number" or argType == "boolean" then
+                argValue = tostring(arg)
+            elseif argType == "Instance" then
+                argValue = string.format('game:GetService("Workspace").%s', arg.Name)
+            elseif argType == "Vector3" then
+                argValue = string.format("Vector3.new(%s, %s, %s)", arg.X, arg.Y, arg.Z)
+            elseif argType == "table" then
+                argValue = "{--[Table]}"
+            else
+                argValue = "nil --[" .. argType .. "]"
+            end
+            
+            argsString = argsString .. string.format("    [%d] = %s,\n", i, argValue)
+        end
+        argsString = argsString .. "}\n\n"
+        
+        local remotePath = remote:GetFullName():gsub("game%.", "game:GetService(\"")
+        remotePath = remotePath:gsub("^game:GetService%(\"(.-)\"%)%.(.+)", function(service, path)
+            return string.format('game:GetService("%s").%s', service, path)
+        end)
+        
+        if remote:IsA("RemoteEvent") then
+            argsString = argsString .. string.format('%s:FireServer(unpack(args))', remotePath)
+        else
+            argsString = argsString .. string.format('%s:InvokeServer(unpack(args))', remotePath)
+        end
+        
+        codeLabel.Text = argsString
+        
+        local lines = string.split(argsString, "\n")
+        local lineNumbers = ""
+        for i = 1, #lines do
+            lineNumbers = lineNumbers .. tostring(i) .. (i < #lines and "\n" or "")
+        end
+        lineLabel.Text = lineNumbers
+        
+        local textBounds = game:GetService("TextService"):GetTextSize(
+            argsString, 11, Enum.Font.Code, Vector2.new(285, math.huge)
+        )
+        codeLabel.Size = UDim2.new(1, -10, 0, math.max(textBounds.Y, 175))
+        codeScrollFrame.CanvasSize = UDim2.new(0, 0, 0, textBounds.Y + 5)
+    end
+    
+    local buttonFrame = Instance.new("Frame")
+    buttonFrame.Name = "ButtonFrame"
+    buttonFrame.Size = UDim2.new(0, 320, 0, 130)
+    buttonFrame.Position = UDim2.new(0, 175, 0, 220)
+    buttonFrame.BackgroundTransparency = 1
+    buttonFrame.Parent = mainFrame
+    
+    local function createButton(name, text, position, callback)
+        local button = Instance.new("TextButton")
+        button.Name = name
+        button.Size = UDim2.new(0, 100, 0, 25)
+        button.Position = position
+        button.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
+        button.Text = text
+        button.TextColor3 = Color3.fromRGB(255, 255, 255)
+        button.TextSize = 11
+        button.Font = Enum.Font.Gotham
+        button.BorderSizePixel = 0
+        button.Parent = buttonFrame
+        
+        local buttonCorner = Instance.new("UICorner")
+        buttonCorner.CornerRadius = UDim.new(0, 3)
+        buttonCorner.Parent = button
+        
+        button.MouseEnter:Connect(function()
+            button.BackgroundColor3 = Color3.fromRGB(80, 80, 85)
+        end)
+        
+        button.MouseLeave:Connect(function()
+            button.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
+        end)
+        
+        if callback then
+            button.MouseButton1Click:Connect(callback)
+        end
+        
+        return button
+    end
+    
+    createButton("CopyCode", "Copy Code", UDim2.new(0, 5, 0, 5), function()
+        if setclipboard then
+            setclipboard(codeLabel.Text)
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Code copied to clipboard!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("CopyRemote", "Copy Remote", UDim2.new(0, 110, 0, 5), function()
+        if selectedRemote and setclipboard then
+            setclipboard(selectedRemote:GetFullName())
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote path copied!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("RunCode", "Run Code", UDim2.new(0, 215, 0, 5), function()
+        if selectedRemote and selectedArgs then
+            pcall(function()
+                if selectedRemote:IsA("RemoteEvent") then
+                    selectedRemote:FireServer(unpack(selectedArgs))
+                else
+                    selectedRemote:InvokeServer(unpack(selectedArgs))
+                end
+            end)
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote executed!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("GetScript", "Get Script", UDim2.new(0, 5, 0, 35), function()
+        if setclipboard then
+            setclipboard(codeLabel.Text)
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Script copied!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("FunctionInfo", "Function Info", UDim2.new(0, 110, 0, 35), function()
+        if selectedRemote then
+            local info = string.format("Name: %s\nType: %s\nPath: %s", 
+                selectedRemote.Name, 
+                selectedRemote.ClassName, 
+                selectedRemote:GetFullName())
+            if setclipboard then
+                setclipboard(info)
+                StarterGui:SetCore("SendNotification", {
+                    Title = "Based Hub",
+                    Text = "Remote info copied!",
+                    Duration = 2
+                })
+            end
+        end
+    end)
+    
+    createButton("ClrLogs", "Clr Logs", UDim2.new(0, 215, 0, 35), function()
+        remoteData = {}
+        functionData = {}
+        selectedRemote = nil
+        selectedArgs = {}
+        refreshRemoteList()
+        updateCodeDisplay()
+        StarterGui:SetCore("SendNotification", {
+            Title = "Based Hub",
+            Text = "Logs cleared!",
+            Duration = 2
+        })
+    end)
+    
+    createButton("Exclude (i)", "Exclude (i)", UDim2.new(0, 5, 0, 65), function()
+        if selectedRemote then
+            connections[selectedRemote] = nil
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote excluded!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("Exclude (n)", "Exclude (n)", UDim2.new(0, 110, 0, 65), function()
+        if selectedRemote then
+            connections[selectedRemote] = "excluded_named"
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote name excluded!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("ClrBlacklist", "Clr Blacklist", UDim2.new(0, 215, 0, 65), function()
+        for remote, status in pairs(connections) do
+            if status == "blocked" then
+                connections[remote] = nil
+            end
+        end
+        StarterGui:SetCore("SendNotification", {
+            Title = "Based Hub",
+            Text = "Blacklist cleared!",
+            Duration = 2
+        })
+    end)
+    
+    createButton("Block (i)", "Block (i)", UDim2.new(0, 5, 0, 95), function()
+        if selectedRemote then
+            connections[selectedRemote] = "blocked"
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote blocked!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("Block (n)", "Block (n)", UDim2.new(0, 110, 0, 95), function()
+        if selectedRemote then
+            connections[selectedRemote] = "blocked_named"
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote name blocked!",
+                Duration = 2
+            })
+        end
+    end)
+    
+    createButton("ClrBlacklist", "Clr Blacklist", UDim2.new(0, 215, 0, 95), function()
+        for remote, status in pairs(connections) do
+            if status == "blocked" or status == "blocked_named" then
+                connections[remote] = nil
+            end
+        end
+        StarterGui:SetCore("SendNotification", {
+            Title = "Based Hub",
+            Text = "Blacklist cleared!",
+            Duration = 2
+        })
+    end)
+    
+    local function createRemoteEntry(remote, isFunction, args, index)
+        local entry = Instance.new("TextButton")
+        entry.Name = remote.Name .. "_" .. index
+        entry.Size = UDim2.new(1, 0, 0, 25)
+        entry.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+        entry.BorderSizePixel = 0
+        entry.Text = ""
+        entry.LayoutOrder = index
+        entry.Parent = remoteScrollFrame
+        
+        local entryCorner = Instance.new("UICorner")
+        entryCorner.CornerRadius = UDim.new(0, 2)
+        entryCorner.Parent = entry
+        
+        local typeIcon = Instance.new("Frame")
+        typeIcon.Name = "TypeIcon"
+        typeIcon.Size = UDim2.new(0, 4, 0, 20)
+        typeIcon.Position = UDim2.new(0, 2, 0.5, -10)
+        typeIcon.BackgroundColor3 = isFunction and Color3.fromRGB(255, 150, 100) or Color3.fromRGB(100, 200, 255)
+        typeIcon.BorderSizePixel = 0
+        typeIcon.Parent = entry
+        
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "NameLabel"
+        nameLabel.Size = UDim2.new(1, -10, 1, 0)
+        nameLabel.Position = UDim2.new(0, 8, 0, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = remote.Name
+        nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        nameLabel.TextSize = 10
+        nameLabel.Font = Enum.Font.Gotham
+        nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+        nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        nameLabel.Parent = entry
+        
+        entry.MouseEnter:Connect(function()
+            entry.BackgroundColor3 = Color3.fromRGB(70, 70, 75)
+        end)
+        
+        entry.MouseLeave:Connect(function()
+            if selectedRemote ~= remote or selectedArgs ~= args then
+                entry.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+            end
+        end)
+        
+        entry.MouseButton1Click:Connect(function()
+            for _, child in pairs(remoteScrollFrame:GetChildren()) do
+                if child:IsA("TextButton") then
+                    child.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+                end
+            end
+            
+            selectedRemote = remote
+            selectedArgs = args
+            entry.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+            updateCodeDisplay(remote, args)
+        end)
+        
+        return entry
+    end
+    
+    function refreshRemoteList()
+        for _, child in pairs(remoteScrollFrame:GetChildren()) do
+            if child:IsA("TextButton") then
+                child:Destroy()
+            end
+        end
+        
+        local index = 1
+        for _, data in ipairs(remoteData) do
+            createRemoteEntry(data.remote, false, data.args, index)
+            index = index + 1
+        end
+        
+        for _, data in ipairs(functionData) do
+            createRemoteEntry(data.remote, true, data.args, index)
+            index = index + 1
+        end
+        
+        remoteScrollFrame.CanvasSize = UDim2.new(0, 0, 0, remoteLayout.AbsoluteContentSize.Y)
+    end
+    
+    local function logRemoteEvent(remote, ...)
+        if not isRecording or connections[remote] == "blocked" or connections[remote] == "blocked_named" then return end
+        
+        local args = {...}
+        local data = {
+            remote = remote,
+            args = args,
+            timestamp = os.time()
+        }
+        
+        table.insert(remoteData, 1, data)
+        
+        if #remoteData > maxLogs then
+            table.remove(remoteData, maxLogs + 1)
+        end
+        
+        refreshRemoteList()
+    end
+    
+    local function logRemoteFunction(remote, ...)
+        if not isRecording or connections[remote] == "blocked" or connections[remote] == "blocked_named" then return end
+        
+        local args = {...}
+        local data = {
+            remote = remote,
+            args = args,
+            timestamp = os.time()
+        }
+        
+        table.insert(functionData, 1, data)
+        
+        if #functionData > maxLogs then
+            table.remove(functionData, maxLogs + 1)
+        end
+        
+        refreshRemoteList()
+    end
+    
+    local mt = getrawmetatable(game)
+    local oldNamecall = mt.__namecall
+    
+    setreadonly(mt, false)
+    mt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        local args = {...}
+        
+        if method == "FireServer" and self:IsA("RemoteEvent") then
+            if not connections[self] or (connections[self] ~= "blocked" and connections[self] ~= "blocked_named") then
+                logRemoteEvent(self, ...)
+            end
+        elseif method == "InvokeServer" and self:IsA("RemoteFunction") then
+            if not connections[self] or (connections[self] ~= "blocked" and connections[self] ~= "blocked_named") then
+                logRemoteFunction(self, ...)
+            end
+        end
+        
+        return oldNamecall(self, ...)
+    end)
+    setreadonly(mt, true)
+    
+    local function hookRemotes()
+        local function scanForRemotes(parent)
+            for _, child in pairs(parent:GetDescendants()) do
+                if (child:IsA("RemoteEvent") or child:IsA("RemoteFunction")) and not connections[child] then
+                    connections[child] = "hooked"
+                    
+                    if child:IsA("RemoteEvent") then
+                        child.OnClientEvent:Connect(function(...)
+                            if not connections[child] or (connections[child] ~= "blocked" and connections[child] ~= "blocked_named") then
+                                logRemoteEvent(child, ...)
+                            end
+                        end)
+                    end
+                end
+            end
+        end
+        
+        scanForRemotes(ReplicatedStorage)
+        scanForRemotes(Players)
+        scanForRemotes(workspace)
+        
+        ReplicatedStorage.DescendantAdded:Connect(function(descendant)
+            if (descendant:IsA("RemoteEvent") or descendant:IsA("RemoteFunction")) and not connections[descendant] then
+                task.wait(0.1)
+                connections[descendant] = "hooked"
+                
+                if descendant:IsA("RemoteEvent") then
+                    descendant.OnClientEvent:Connect(function(...)
+                        if not connections[descendant] or (connections[descendant] ~= "blocked" and connections[descendant] ~= "blocked_named") then
+                            logRemoteEvent(descendant, ...)
+                        end
+                    end)
+                end
+            end
+        end)
+    end
+    
+    hookRemotes()
+    refreshRemoteList()
+    updateCodeDisplay()
+end
+
+task.spawn(function()
+    createMainUI()
+    createMinimizeButton()
+    
+    -- Fixed clipboard functionality with proper error handling
+    pcall(function()
+        if setclipboard then
+            setclipboard("https://discord.gg/MtBERGfWTA")
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote Spy loaded! Discord copied.",
+                Duration = 3
+            })
+        else
+            StarterGui:SetCore("SendNotification", {
+                Title = "Based Hub",
+                Text = "Remote Spy loaded! (Clipboard not supported)",
+                Duration = 3
+            })
+        end
+    end)
+end)
